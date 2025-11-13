@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+
+  worker:
+    build: .
+    command: celery -A app.judge.tasks.celery_app worker --loglevel=info
+    depends_on:
+      - redis
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock  # 允许容器内调用宿主机 Docker
+    environment:
+      - PYTHONPATH=/app
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # 构建判题镜像（可选：也可手动提前构建）
+  judge-image:
+    build:
+      context: ./docker-images/python-base
+      dockerfile: Dockerfile
+    image: oj-python-base
